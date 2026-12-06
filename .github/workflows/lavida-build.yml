@@ -45,15 +45,6 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Refuse candidate overwrite
-        if: steps.version.outputs.ready == 'true'
-        env:
-          CANDIDATE: ghcr.io/lavidade/paperless-ngx:candidate-${{ env.SOURCE_REVISION }}
-        run: |
-          if docker buildx imagetools inspect "$CANDIDATE"; then
-            printf '%s\n' 'Refusing to overwrite existing candidate' >&2
-            exit 1
-          fi
       - name: Build and push exact source commit
         if: steps.version.outputs.ready == 'true'
         id: build
@@ -63,8 +54,7 @@ jobs:
           platforms: linux/amd64
           cache-from: type=gha,scope=lavida-amd64
           cache-to: type=gha,mode=max,scope=lavida-amd64
-          push: true
-          tags: ghcr.io/lavidade/paperless-ngx:candidate-${{ env.SOURCE_REVISION }}
+          outputs: type=image,name=ghcr.io/lavidade/paperless-ngx,push-by-digest=true,name-canonical=true,push=true
           labels: |
             org.opencontainers.image.revision=${{ env.SOURCE_REVISION }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}

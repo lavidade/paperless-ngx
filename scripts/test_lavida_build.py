@@ -20,7 +20,8 @@ class CandidateWorkflowTests(unittest.TestCase):
         self.assertIn("workflow_dispatch:", workflow)
         self.assertIn("branches: [main]", workflow)
         self.assertIn("persist-credentials: false", workflow)
-        self.assertIn("candidate-${{ env.SOURCE_REVISION }}", workflow)
+        self.assertNotIn(":candidate-", workflow)
+        self.assertIn("push-by-digest=true,name-canonical=true,push=true", workflow)
         self.assertIn(
             "org.opencontainers.image.revision=${{ env.SOURCE_REVISION }}",
             workflow,
@@ -31,7 +32,6 @@ class CandidateWorkflowTests(unittest.TestCase):
         self.assertIn("cache-from: type=gha,scope=lavida-amd64", workflow)
         self.assertIn("cache-to: type=gha,mode=max,scope=lavida-amd64", workflow)
         self.assertIn("docker buildx imagetools inspect", workflow)
-        self.assertIn("Refusing to overwrite existing candidate", workflow)
         self.assertNotIn(":latest", workflow)
         self.assertNotIn(":3.3.4-lavida.1", workflow)
 
