@@ -18,6 +18,18 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Derive Lavida version from source
+        id: version
+        run: |
+          python3 - <<'PYTHON'
+          import os, re, tomllib
+          with open('pyproject.toml', 'rb') as source:
+              version = tomllib.load(source)['project']['version']
+          if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
+              raise ValueError('Expected stable source version')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write('version=' + version + '-lavida.1' + chr(10))
+          PYTHON
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
@@ -43,7 +55,7 @@ jobs:
           tags: ghcr.io/lavidade/paperless-ngx:candidate-${{ github.sha }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=3.3.4-lavida.1
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.source=https://github.com/lavidade/paperless-ngx
           provenance: mode=max
       - name: Read back published index
@@ -52,3 +64,9 @@ jobs:
         run: |
           docker buildx imagetools inspect "ghcr.io/lavidade/paperless-ngx@$DIGEST"
           printf 'Candidate index: `%s`\n' "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test actual candidate image
+        env:
+          CANDIDATE_IMAGE: ghcr.io/lavidade/paperless-ngx@${{ steps.build.outputs.digest }}
+          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: python3 scripts/smoke_lavida_image.py
