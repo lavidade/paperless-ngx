@@ -119,9 +119,9 @@ def main():
         f"Image: `ghcr.io/{REPO}:{version}`\n\n"
         f"Tested OCI index: `{digest}`\nSource revision: `{revision}`\n\n"
         f"Build and image-smoke evidence: https://github.com/{REPO}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n\n"
-        "Platforms: linux/amd64 and linux/arm64. Actual amd64 startup, HTTP health, "
+        "Platform: linux/amd64 (x86-64) only. Actual amd64 startup, HTTP health, "
         "fresh PostgreSQL 17 migrations and duplicate ASN through the full serializer passed. "
-        "ARM64 runtime and production upgrade/restore are not exercised by this smoke test. "
+        "No ARM64 image is published. Production upgrade/restore is not exercised by this smoke test. "
         "Publication promotes the tested manifest without rebuilding. No production deployment."
     )
     release = api(

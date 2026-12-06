@@ -37,8 +37,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 scripts/auto_release.py preflight
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
-        if: steps.version.outputs.ready == 'true'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
         if: steps.version.outputs.ready == 'true'
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
@@ -62,7 +60,9 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64
+          cache-from: type=gha,scope=lavida-amd64
+          cache-to: type=gha,mode=max,scope=lavida-amd64
           push: true
           tags: ghcr.io/lavidade/paperless-ngx:candidate-${{ env.SOURCE_REVISION }}
           labels: |
