@@ -26,7 +26,7 @@ its write-permission job; dispatched test jobs have read-only permissions.
 After reviewing the PR and its tests, merge with a **merge commit**, not squash
 or rebase, to preserve upstream ancestry. After all seven push CI workflows pass for the exact current `main` commit,
 `Build Lavida candidate` checks on main pushes and hourly at minute 41 UTC.
-Once all CI is successful, it automatically builds both platforms, exercises the
+Once all CI is successful, it automatically builds linux/amd64 only (x86-64), exercises the
 amd64 image against an ephemeral PostgreSQL database and publishes the GitHub
 release plus the exact tested manifest as `X.Y.Z-lavida` (first edition), then `X.Y.Z-lavida.2`, `.3`, etc. and `latest`.
 The upstream version comes from `pyproject.toml`. A manual dispatch with
@@ -36,6 +36,9 @@ immutable tags are never overwritten. The manual promotion workflow remains
 available for explicitly reviewed recovery. A partial failed publication must
 be investigated, not overwritten. Production deployment is never triggered.
 No management VM, personal token or Vaultwarden credential is involved.
+BuildKit uses a GitHub Actions layer cache scoped to `lavida-amd64`; the first
+build fills it and later builds reuse unchanged layers. No QEMU or ARM build
+is used. Existing historical multiarch image tags remain untouched.
 
 GitHub automatically disables scheduled workflows in public repositories after
 60 days without repository activity. Check the Actions page if updates stop;

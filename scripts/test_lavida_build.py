@@ -25,7 +25,11 @@ class CandidateWorkflowTests(unittest.TestCase):
             "org.opencontainers.image.revision=${{ env.SOURCE_REVISION }}",
             workflow,
         )
-        self.assertIn("platforms: linux/amd64,linux/arm64", workflow)
+        self.assertIn("platforms: linux/amd64" + chr(10), workflow)
+        self.assertNotIn("linux/arm64", workflow)
+        self.assertNotIn("setup-qemu-action", workflow)
+        self.assertIn("cache-from: type=gha,scope=lavida-amd64", workflow)
+        self.assertIn("cache-to: type=gha,mode=max,scope=lavida-amd64", workflow)
         self.assertIn("docker buildx imagetools inspect", workflow)
         self.assertIn("Refusing to overwrite existing candidate", workflow)
         self.assertNotIn(":latest", workflow)
