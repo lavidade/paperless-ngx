@@ -6,6 +6,13 @@ import unittest
 
 
 class CandidateWorkflowTests(unittest.TestCase):
+    def test_version_is_derived_and_candidate_is_smoke_tested(self):
+        workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
+        self.assertIn("tomllib", workflow)
+        self.assertNotIn("org.opencontainers.image.version=3.3.4-lavida.1", workflow)
+        self.assertIn("scripts/smoke_lavida_image.py", workflow)
+        self.assertIn("steps.build.outputs.digest", workflow)
+
     def test_build_is_opt_in_and_does_not_publish_stable_aliases(self):
         path = pathlib.Path(".github/workflows/lavida-build.yml")
         self.assertTrue(path.is_file(), "Candidate build workflow is missing")
