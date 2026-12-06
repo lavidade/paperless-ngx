@@ -8,7 +8,7 @@ import unittest
 class CandidateWorkflowTests(unittest.TestCase):
     def test_version_is_derived_and_candidate_is_smoke_tested(self):
         workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
-        self.assertIn("tomllib", workflow)
+        self.assertIn("scripts/auto_release.py preflight", workflow)
         self.assertNotIn("org.opencontainers.image.version=3.3.4-lavida.1", workflow)
         self.assertIn("scripts/smoke_lavida_image.py", workflow)
         self.assertIn("steps.build.outputs.digest", workflow)
@@ -18,10 +18,13 @@ class CandidateWorkflowTests(unittest.TestCase):
         self.assertTrue(path.is_file(), "Candidate build workflow is missing")
         workflow = path.read_text()
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("\n  push:", workflow)
+        self.assertIn("branches: [main]", workflow)
         self.assertIn("persist-credentials: false", workflow)
-        self.assertIn("candidate-${{ github.sha }}", workflow)
-        self.assertIn("org.opencontainers.image.revision=${{ github.sha }}", workflow)
+        self.assertIn("candidate-${{ env.SOURCE_REVISION }}", workflow)
+        self.assertIn(
+            "org.opencontainers.image.revision=${{ env.SOURCE_REVISION }}",
+            workflow,
+        )
         self.assertIn("platforms: linux/amd64,linux/arm64", workflow)
         self.assertIn("docker buildx imagetools inspect", workflow)
         self.assertIn("Refusing to overwrite existing candidate", workflow)

@@ -1,72 +1,86 @@
 name: Build Lavida candidate
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '41 * * * *'
 permissions:
   contents: read
 concurrency:
-  group: lavida-candidate-${{ github.sha }}
+  group: lavida-stable-publication
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'lavidade/paperless-ngx'
+    if: github.repository == 'lavidade/paperless-ngx' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: image-publishing
+    env:
+      SOURCE_REVISION: ${{ github.sha }}
     permissions:
-      contents: read
+      contents: write
+      actions: read
       packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Derive Lavida version from source
+          ref: ${{ github.sha }}
+      - name: Require all source CI and derive release version
         id: version
-        run: |
-          python3 - <<'PYTHON'
-          import os, re, tomllib
-          with open('pyproject.toml', 'rb') as source:
-              version = tomllib.load(source)['project']['version']
-          if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version):
-              raise ValueError('Expected stable source version')
-          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
-              output.write('version=' + version + '-lavida.1' + chr(10))
-          PYTHON
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/auto_release.py preflight
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
+        if: steps.version.outputs.ready == 'true'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+        if: steps.version.outputs.ready == 'true'
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6
+        if: steps.version.outputs.ready == 'true'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Refuse candidate overwrite
+        if: steps.version.outputs.ready == 'true'
         env:
-          CANDIDATE: ghcr.io/lavidade/paperless-ngx:candidate-${{ github.sha }}
+          CANDIDATE: ghcr.io/lavidade/paperless-ngx:candidate-${{ env.SOURCE_REVISION }}
         run: |
           if docker buildx imagetools inspect "$CANDIDATE"; then
             printf '%s\n' 'Refusing to overwrite existing candidate' >&2
             exit 1
           fi
       - name: Build and push exact source commit
+        if: steps.version.outputs.ready == 'true'
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/lavidade/paperless-ngx:candidate-${{ github.sha }}
+          tags: ghcr.io/lavidade/paperless-ngx:candidate-${{ env.SOURCE_REVISION }}
           labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=${{ env.SOURCE_REVISION }}
             org.opencontainers.image.version=${{ steps.version.outputs.version }}
             org.opencontainers.image.source=https://github.com/lavidade/paperless-ngx
           provenance: mode=max
       - name: Read back published index
+        if: steps.version.outputs.ready == 'true'
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           docker buildx imagetools inspect "ghcr.io/lavidade/paperless-ngx@$DIGEST"
           printf 'Candidate index: `%s`\n' "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
       - name: Smoke test actual candidate image
+        if: steps.version.outputs.ready == 'true'
         env:
           CANDIDATE_IMAGE: ghcr.io/lavidade/paperless-ngx@${{ steps.build.outputs.digest }}
-          EXPECTED_REVISION: ${{ github.sha }}
+          EXPECTED_REVISION: ${{ env.SOURCE_REVISION }}
           EXPECTED_VERSION: ${{ steps.version.outputs.version }}
         run: python3 scripts/smoke_lavida_image.py
+      - name: Publish tested image and GitHub release
+        if: steps.version.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+        run: python3 scripts/auto_release.py publish
