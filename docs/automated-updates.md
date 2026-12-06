@@ -52,3 +52,12 @@ python scripts/test_lavida_asn.py
 python scripts/test_lavida_build.py
 python scripts/test_publish_lavida.py
 ```
+
+## Untagged build intermediates
+
+The build pushes its intermediate OCI index by digest only, without creating
+`candidate-...` tags. The actual image is pulled, smoke-tested and promoted by
+that exact digest. Only successful publication adds the immutable version tag
+and `latest`. No package version is deleted, and historical candidate/release
+tags are untouched. Failed builds may leave untagged intermediates; never
+bulk-delete untagged manifests because release indexes may reference them.
