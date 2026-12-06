@@ -18,7 +18,7 @@ class CandidateWorkflowTests(unittest.TestCase):
         self.assertTrue(path.is_file(), "Candidate build workflow is missing")
         workflow = path.read_text()
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("\n  push:", workflow)
+        self.assertIn("branches: [main]", workflow)
         self.assertIn("persist-credentials: false", workflow)
         self.assertIn("candidate-${{ env.SOURCE_REVISION }}", workflow)
         self.assertIn(
