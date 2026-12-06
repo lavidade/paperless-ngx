@@ -37,6 +37,34 @@ def ready(runs, revision):
     )
 
 
+def select_version(upstream, releases, revision, rebuild):
+    editions = []
+    for release in releases:
+        try:
+            parsed = publish_lavida.version(release["tag_name"])
+        except ValueError:
+            continue
+        if ".".join(map(str, parsed[:3])) == upstream:
+            editions.append(parsed[3])
+            if revision in release.get("body", ""):
+                return None
+    if editions and not rebuild:
+        return None
+    edition = max(editions, default=0) + 1
+    return upstream + "-lavida" + ("." + str(edition) if edition > 1 else "")
+
+
+def all_releases():
+    releases = []
+    page = 1
+    while True:
+        batch = api(f"repos/{REPO}/releases?per_page=100&page={page}")
+        releases.extend(batch)
+        if len(batch) < 100:
+            return releases
+        page += 1
+
+
 def main():
     revision = os.environ["SOURCE_REVISION"]
     if not re.fullmatch(r"[a-f0-9]{40}", revision):
@@ -47,7 +75,18 @@ def main():
         msg = "Only the current main revision can publish"
         raise ValueError(msg)
     with pathlib.Path("pyproject.toml").open("rb") as source:
-        version = tomllib.load(source)["project"]["version"] + "-lavida.1"
+        upstream = tomllib.load(source)["project"]["version"]
+    version = os.environ.get("RELEASE_VERSION") or select_version(
+        upstream,
+        all_releases(),
+        revision,
+        rebuild=os.environ.get("REBUILD") == "true",
+    )
+    if version is None:
+        with pathlib.Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
+            output.write("ready=false" + chr(10))
+        print("Version already published; no automatic rebuild")
+        return
     tag = "v" + version
     publish_lavida.version(tag)
     if sys.argv[1] == "preflight":
@@ -62,7 +101,7 @@ def main():
                 break
             page += 1
         eligible = ready(runs, revision)
-        releases = api(f"repos/{REPO}/releases?per_page=100")
+        releases = all_releases()
         # A previous partial publication must be handled explicitly, not overwritten.
         if any(release["tag_name"] == tag for release in releases):
             eligible = False

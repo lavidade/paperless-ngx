@@ -107,7 +107,7 @@ assert s.is_valid(), s.errors
 s.save()
 assert Document.objects.filter(archive_serial_number=42).count() == 2
 print("IMAGE_SMOKE_PASS version=" + __full_version_str__ + " fresh_pg17_migrations duplicate_asn_full_serializer")
-""".replace("EXPECTED", repr(version.split("-lavida.")[0]))
+""".replace("EXPECTED", repr(version.split("-lavida")[0]))
         print(docker("exec", app, "python3", "manage.py", "shell", "-c", code))
         print(
             "Candidate startup, HTTP health, version, revision and fresh PostgreSQL/shared-ASN smoke passed.",

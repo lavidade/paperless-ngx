@@ -30,6 +30,27 @@ class AutoReleaseTests(unittest.TestCase):
         pr = dict(pending, event="pull_request", conclusion="success")
         self.assertFalse(auto_release.ready([*runs[1:], pr], revision))
 
+    def test_release_numbering_and_same_revision_skip(self):
+        select = auto_release.select_version
+        self.assertEqual(select("3.5.1", [], "a" * 40, rebuild=False), "3.5.1-lavida")
+        releases = [
+            {
+                "tag_name": "v3.5.1-lavida",
+                "body": "Source revision: `" + "a" * 40 + "`",
+            },
+        ]
+        self.assertIsNone(select("3.5.1", releases, "a" * 40, rebuild=False))
+        self.assertIsNone(select("3.5.1", releases, "b" * 40, rebuild=False))
+        self.assertEqual(
+            select("3.5.1", releases, "b" * 40, rebuild=True),
+            "3.5.1-lavida.2",
+        )
+        releases[0]["tag_name"] = "v3.5.1-lavida.1"
+        self.assertEqual(
+            select("3.5.1", releases, "b" * 40, rebuild=True),
+            "3.5.1-lavida.2",
+        )
+
     def test_release_follows_ci_and_smoke(self):
         workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
         self.assertNotIn("workflow_run", workflow)

@@ -11,15 +11,17 @@ import urllib.error
 import urllib.request
 
 PACKAGE = "lavidade/paperless-ngx"
-PATTERN = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-lavida\.(\d+)\Z")
+PATTERN = re.compile(r"v?(\d+)\.(\d+)\.(\d+)-lavida(?:\.([1-9]\d*))?\Z")
 ACCEPT = "application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"
 
 
 def version(tag):
     match = PATTERN.fullmatch(tag)
     if not match:
-        raise ValueError("Only stable X.Y.Z-lavida.N releases are accepted")
-    return tuple(map(int, match.groups()))
+        raise ValueError(
+            "Only stable X.Y.Z-lavida or X.Y.Z-lavida.N releases are accepted",
+        )
+    return tuple(int(value) if value is not None else 1 for value in match.groups())
 
 
 def request(url, token, method="GET", data=None, content_type=None):
