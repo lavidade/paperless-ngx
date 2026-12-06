@@ -53,9 +53,9 @@ def prepare_merge(tag, upstream_url, base="HEAD"):
     result = run("git", "merge", "--no-ff", "--no-edit", commit, check=False)
     if result.returncode:
         conflicts = run("git", "diff", "--name-only", "--diff-filter=U").stdout
-        run("git", "merge", "--abort")
         if not conflicts:
             raise RuntimeError(result.stderr)
+        run("git", "merge", "--abort")
         return "conflict", conflicts.strip()
     return "merged", commit
 
