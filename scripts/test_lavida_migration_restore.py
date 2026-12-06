@@ -5,6 +5,7 @@ import ast
 import pathlib
 import unittest
 from unittest.mock import MagicMock
+from unittest.mock import call
 
 
 class HistoricalMigrationRestoreTests(unittest.TestCase):
@@ -21,12 +22,15 @@ class HistoricalMigrationRestoreTests(unittest.TestCase):
             None,
         )
         self.assertIsNotNone(
-            helper, "Missing descendant-aware migration recorder cleanup"
+            helper,
+            "Missing descendant-aware migration recorder cleanup",
         )
         namespace = {}
         exec(
             compile(
-                ast.Module(body=[helper], type_ignores=[]), "migration-helper", "exec"
+                ast.Module(body=[helper], type_ignores=[]),
+                "migration-helper",
+                "exec",
             ),
             namespace,
         )
@@ -40,7 +44,7 @@ class HistoricalMigrationRestoreTests(unittest.TestCase):
         namespace["unrecord_reconciliation"](executor, recorder, reconciliation)
         self.assertEqual(
             recorder.record_unapplied.call_args_list,
-            [((merge[0], merge[1]),), ((reconciliation[0], reconciliation[1]),)],
+            [call(*merge), call(*reconciliation)],
         )
         executor.loader.graph.backwards_plan.assert_called_once_with(reconciliation)
 
