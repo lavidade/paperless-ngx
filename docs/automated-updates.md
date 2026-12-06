@@ -1,7 +1,7 @@
 # Automated upstream update checks
 
 `Daily upstream update` checks the latest stable release of
-`paperless-ngx/paperless-ngx` daily at **05:23 UTC**. GitHub may delay scheduled
+`paperless-ngx/paperless-ngx` daily at **02:17 Europe/Berlin (German local time)**. GitHub may delay scheduled
 runs. It can also be started manually; `check_only` detects without writing.
 
 When a release is not already an ancestor of `main`, the workflow merges its
