@@ -1,0 +1,40 @@
+name: Daily upstream update
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+    inputs:
+      check_only:
+        description: Only detect updates; do not create branches or PRs
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: lavida-upstream-update
+  cancel-in-progress: false
+jobs:
+  update:
+    if: github.repository == 'lavidade/paperless-ngx' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check latest stable release and prepare update PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: |
+          gh auth setup-git
+          if [ "$CHECK_ONLY" = true ]; then
+            python3 scripts/update_upstream.py --check-only
+          else
+            python3 scripts/update_upstream.py
+          fi
