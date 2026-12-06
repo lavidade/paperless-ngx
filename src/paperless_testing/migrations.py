@@ -13,6 +13,17 @@ if TYPE_CHECKING:
     from django.apps.registry import Apps
 
 
+def unrecord_reconciliation(executor, recorder, reconciliation):
+    """Unrecord applied descendants first so forward migration is not skipped.
+
+    This is test-only bookkeeping after manually restoring the old constraint
+    on an empty synthetic database; production migration remains irreversible.
+    """
+    for node in executor.loader.graph.backwards_plan(reconciliation):
+        if node in executor.loader.applied_migrations:
+            recorder.record_unapplied(*node)
+
+
 class TestMigrations(TransactionTestCase):
     @property
     def app(self) -> str:
@@ -53,7 +64,11 @@ class TestMigrations(TransactionTestCase):
             new.model = Document
             with connection.schema_editor() as schema_editor:
                 schema_editor.alter_field(Document, old, new)
-            MigrationRecorder(connection).record_unapplied(*reconciliation)
+            unrecord_reconciliation(
+                executor,
+                MigrationRecorder(connection),
+                reconciliation,
+            )
             executor = MigrationExecutor(connection)
 
         executor.migrate(self.migrate_from)

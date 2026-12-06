@@ -29,6 +29,7 @@ jobs:
           python scripts/test_upstream_workflow_policy.py
       - name: Test shared ASN and publication safety
         run: |
+          python scripts/test_lavida_migration_restore.py
           python scripts/test_lavida_migration_graph.py
           python scripts/test_lavida_asn.py
           python scripts/test_lavida_build.py
