@@ -1,0 +1,42 @@
+# Automated upstream update checks
+
+`Daily upstream update` checks the latest stable release of
+`paperless-ngx/paperless-ngx` daily at **02:17 Europe/Berlin (German local time)**. GitHub may delay scheduled
+runs. It can also be started manually; `check_only` detects without writing.
+
+When a release is not already an ancestor of `main`, the workflow merges its
+exact tag into `automation/upstream-vX.Y.Z` and opens a reviewable PR. It does
+not rebase, force-push, auto-merge, publish an image or access production.
+Existing PRs, including rejected ones, are not recreated or overwritten.
+
+Conflicts abort the merge, create a deduplicated issue and fail the run. No
+partial merge is pushed. Resolve conflicts manually, preserving the shared-ASN
+customization and upstream application behavior.
+
+The updater explicitly dispatches full backend, frontend and documentation CI,
+plus the isolated Lavida regression suite. This avoids GitHub's suppression of
+ordinary push/PR triggers for changes made with `GITHUB_TOKEN`. Existing dispatch
+runs are not duplicated on each daily check. After a manual branch repair,
+regular push CI runs; the Lavida tests can also be dispatched manually.
+
+Only GitHub's built-in token is used. Repository settings must allow Actions to
+create pull requests. The updater does not execute merged application code in
+its write-permission job; dispatched test jobs have read-only permissions.
+
+After reviewing the PR and its tests, merge with a **merge commit**, not squash
+or rebase, to preserve upstream ancestry. Candidate-image build and tested-digest
+promotion remain separate, manual workflows. Their version labels must match
+the intended release before publication.
+
+GitHub automatically disables scheduled workflows in public repositories after
+60 days without repository activity. Check the Actions page if updates stop;
+re-enable the workflow there if necessary.
+
+Local regression commands:
+
+```sh
+python scripts/test_upstream_update.py
+python scripts/test_lavida_asn.py
+python scripts/test_lavida_build.py
+python scripts/test_publish_lavida.py
+```
