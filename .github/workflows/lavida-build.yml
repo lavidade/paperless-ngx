@@ -1,10 +1,10 @@
 name: Build Lavida candidate
 on:
   workflow_dispatch:
-  workflow_run:
-    workflows: [Backend Tests, Frontend Tests, Documentation, Lint, Static Analysis, CodeQL, Lavida update tests]
-    types: [completed]
+  push:
     branches: [main]
+  schedule:
+    - cron: '41 * * * *'
 permissions:
   contents: read
 concurrency:
@@ -12,11 +12,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.repository == 'lavidade/paperless-ngx' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'))
+    if: github.repository == 'lavidade/paperless-ngx' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: image-publishing
     env:
-      SOURCE_REVISION: ${{ github.event.workflow_run.head_sha || github.sha }}
+      SOURCE_REVISION: ${{ github.sha }}
     permissions:
       contents: write
       actions: read
@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Require all source CI and derive release version
         id: version
         env:

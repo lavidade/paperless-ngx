@@ -25,7 +25,8 @@ its write-permission job; dispatched test jobs have read-only permissions.
 
 After reviewing the PR and its tests, merge with a **merge commit**, not squash
 or rebase, to preserve upstream ancestry. After all seven push CI workflows pass for the exact current `main` commit,
-`Build Lavida candidate` automatically builds both platforms, exercises the
+`Build Lavida candidate` checks on main pushes and hourly at minute 41 UTC.
+Once all CI is successful, it automatically builds both platforms, exercises the
 amd64 image against an ephemeral PostgreSQL database and publishes the GitHub
 release plus the exact tested manifest as `X.Y.Z-lavida.1` and `latest`.
 The version comes from `pyproject.toml`. Already published versions are skipped;

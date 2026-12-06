@@ -32,7 +32,9 @@ class AutoReleaseTests(unittest.TestCase):
 
     def test_release_follows_ci_and_smoke(self):
         workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
-        self.assertIn("workflow_run:", workflow)
+        self.assertNotIn("workflow_run", workflow)
+        self.assertIn("schedule:", workflow)
+        self.assertIn("branches: [main]", workflow)
         self.assertIn("scripts/auto_release.py preflight", workflow)
         self.assertIn("scripts/auto_release.py publish", workflow)
         self.assertLess(
@@ -40,7 +42,7 @@ class AutoReleaseTests(unittest.TestCase):
             workflow.index("scripts/auto_release.py publish"),
         )
         self.assertIn("contents: write", workflow)
-        self.assertIn("github.event.workflow_run.head_sha", workflow)
+        self.assertIn("SOURCE_REVISION: ${{ github.sha }}", workflow)
 
 
 if __name__ == "__main__":
