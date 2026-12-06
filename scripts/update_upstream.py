@@ -40,6 +40,36 @@ def api(endpoint, *args):
     return json.loads(run("gh", "api", endpoint, *args).stdout)
 
 
+EXCLUDED_WORKFLOWS = {
+    ".github/workflows/" + name
+    for name in (
+        "ci-docker.yml",
+        "ci-release.yml",
+        "cleanup-tags.yml",
+        "crowdin.yml",
+        "project-actions.yml",
+        "translate-strings.yml",
+        "issue-bot.yml",
+        "pr-bot.yml",
+        "repo-maintenance.yml",
+    )
+}
+
+
+def excluded_workflow(path, base):
+    return (
+        path in EXCLUDED_WORKFLOWS
+        and run(
+            "git",
+            "cat-file",
+            "-e",
+            f"{base}:{path}",
+            check=False,
+        ).returncode
+        != 0
+    )
+
+
 def prepare_merge(tag, upstream_url, base="HEAD"):
     """Return unchanged/merged/conflict without pushing or executing merged code."""
     run("git", "fetch", "--no-tags", upstream_url, f"refs/tags/{tag}")
@@ -53,6 +83,12 @@ def prepare_merge(tag, upstream_url, base="HEAD"):
     result = run("git", "merge", "--no-ff", "--no-edit", commit, check=False)
     if result.returncode:
         conflicts = run("git", "diff", "--name-only", "--diff-filter=U").stdout
+        if conflicts and all(
+            excluded_workflow(path, base) for path in conflicts.splitlines()
+        ):
+            run("git", "rm", "--", *conflicts.splitlines())
+            run("git", "commit", "--no-edit")
+            return "merged", commit
         if not conflicts:
             raise RuntimeError(result.stderr)
         run("git", "merge", "--abort")
