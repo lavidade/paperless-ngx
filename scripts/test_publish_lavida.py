@@ -12,6 +12,14 @@ spec.loader.exec_module(publish)
 
 
 class StableVersionTests(unittest.TestCase):
+    def test_first_edition_has_no_suffix(self):
+        self.assertEqual(publish.version("v3.5.1-lavida"), (3, 5, 1, 1))
+        self.assertEqual(publish.version("3.5.1-lavida.1"), (3, 5, 1, 1))
+        self.assertGreater(
+            publish.version("3.5.1-lavida.2"),
+            publish.version("3.5.1-lavida"),
+        )
+
     def test_numeric_order(self):
         self.assertGreater(
             publish.version("3.3.3-lavida.1"),
