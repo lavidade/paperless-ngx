@@ -32,5 +32,6 @@ jobs:
           python scripts/test_lavida_migration_restore.py
           python scripts/test_lavida_migration_graph.py
           python scripts/test_lavida_asn.py
+          python scripts/test_auto_release.py
           python scripts/test_lavida_build.py
           python scripts/test_publish_lavida.py

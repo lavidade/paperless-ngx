@@ -24,9 +24,15 @@ create pull requests. The updater does not execute merged application code in
 its write-permission job; dispatched test jobs have read-only permissions.
 
 After reviewing the PR and its tests, merge with a **merge commit**, not squash
-or rebase, to preserve upstream ancestry. Candidate-image build and tested-digest
-promotion remain separate, manual workflows. Their version labels must match
-the intended release before publication.
+or rebase, to preserve upstream ancestry. After all seven push CI workflows pass for the exact current `main` commit,
+`Build Lavida candidate` automatically builds both platforms, exercises the
+amd64 image against an ephemeral PostgreSQL database and publishes the GitHub
+release plus the exact tested manifest as `X.Y.Z-lavida.1` and `latest`.
+The version comes from `pyproject.toml`. Already published versions are skipped;
+immutable tags are never overwritten. The manual promotion workflow remains
+available for explicitly reviewed recovery. A partial failed publication must
+be investigated, not overwritten. Production deployment is never triggered.
+No management VM, personal token or Vaultwarden credential is involved.
 
 GitHub automatically disables scheduled workflows in public repositories after
 60 days without repository activity. Check the Actions page if updates stop;
