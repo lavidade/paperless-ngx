@@ -33,7 +33,11 @@ def release_tag(release):
 
 
 def run(*args, check=True):
-    return subprocess.run(args, check=check, text=True, capture_output=True)
+    result = subprocess.run(args, check=False, text=True, capture_output=True)
+    if check and result.returncode:
+        msg = f"Command {args[0]} failed ({result.returncode}): {result.stderr}"
+        raise RuntimeError(msg)
+    return result
 
 
 def api(endpoint, *args):

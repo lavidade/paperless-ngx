@@ -19,6 +19,12 @@ def updater():
 
 
 class UpstreamUpdateTests(unittest.TestCase):
+    def test_command_error_keeps_stderr(self):
+        module = updater()
+        with self.assertRaises(RuntimeError) as error:
+            module.run("git", "definitely-not-a-command")
+        self.assertIn("not a git command", str(error.exception))
+
     def test_release_validation(self):
         module = updater()
         self.assertEqual(module.release_tag({"tag_name": "v3.5.1"}), "v3.5.1")
