@@ -1087,8 +1087,8 @@ class TestSavedZoneExtraction:
     ) -> None:
         """
         GIVEN:
-            - A template whose ASN is taken by another document after the
-              duplicate check passed, so saving it fails
+            - A template whose database save fails after its updates are planned
+              (duplicate ASNs are valid in the Lavida fork)
             - A second template that would succeed
         WHEN:
             - Zone extraction runs over both templates
@@ -1096,8 +1096,16 @@ class TestSavedZoneExtraction:
             - The first template is reported as failed and rolled back, and the
               second template is still applied
         """
-        mocker.patch("documents.zone_ocr._asn_in_use", return_value=False)
-        DocumentFactory(archive_serial_number=42)
+        from django.db import IntegrityError
+
+        original_save = Document.save
+
+        def fail_first_template(instance, *args, **kwargs):
+            if instance.pk == document.pk and instance.title == "Rolled back":
+                raise IntegrityError("Simulated template write failure")
+            return original_save(instance, *args, **kwargs)
+
+        mocker.patch.object(Document, "save", new=fail_first_template)
         make_zone(template, "Title")
         make_zone(template, "Conflict", "asn")
         second = make_template("Second")
