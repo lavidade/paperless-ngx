@@ -19,8 +19,12 @@ ordinary push/PR triggers for changes made with `GITHUB_TOKEN`. Existing dispatc
 runs are not duplicated on each daily check. After a manual branch repair,
 regular push CI runs; the Lavida tests can also be dispatched manually.
 
-Only GitHub's built-in token is used. Repository settings must allow Actions to
-create pull requests. The updater does not execute merged application code in
+The updater requires the Actions repository secret `PAPERLESS_UPSTREAM_TOKEN`:
+a fine-grained PAT restricted to this repository with Contents, Workflows,
+Pull requests and Actions set to Read and write. Workflow-file changes cannot
+be pushed with the built-in token. Store and rotate the PAT securely before
+expiry; never commit it. The built-in token handles conflict issues separately.
+PAT pushes/PRs also trigger ordinary CI; explicit dispatches retain full coverage. The updater does not execute merged application code in
 its write-permission job; dispatched test jobs have read-only permissions.
 
 After reviewing the PR and its tests, merge with a **merge commit**, not squash
@@ -35,7 +39,8 @@ an edition. Historical `.1` tags remain valid and count as first editions. Alrea
 immutable tags are never overwritten. The manual promotion workflow remains
 available for explicitly reviewed recovery. A partial failed publication must
 be investigated, not overwritten. Production deployment is never triggered.
-No management VM, personal token or Vaultwarden credential is involved.
+Image build and publication use only the built-in token; the updater PAT is not
+passed to these jobs. No production access is involved.
 BuildKit uses a GitHub Actions layer cache scoped to `lavida-amd64`; the first
 build fills it and later builds reuse unchanged layers. No QEMU or ARM build
 is used. Existing historical multiarch image tags remain untouched.

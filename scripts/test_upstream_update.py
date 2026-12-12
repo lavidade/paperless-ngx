@@ -7,6 +7,7 @@ import pathlib
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 SCRIPT = pathlib.Path(__file__).with_name("update_upstream.py")
 
@@ -19,6 +20,18 @@ def updater():
 
 
 class UpstreamUpdateTests(unittest.TestCase):
+    def test_conflict_issues_use_builtin_token(self):
+        module = updater()
+        environment = {"GH_TOKEN": "update-token", "ISSUES_TOKEN": "builtin-token"}
+        result = subprocess.CompletedProcess([], 0, "[]")
+        with (
+            patch.dict(os.environ, environment),
+            patch.object(module, "run", return_value=result) as command,
+        ):
+            module.api("repos/lavidade/paperless-ngx/issues?state=all")
+            actual = command.call_args.kwargs["env"]["GH_TOKEN"]
+            self.assertEqual(actual, "builtin-token")
+
     def test_command_error_keeps_stderr(self):
         module = updater()
         with self.assertRaises(RuntimeError) as error:

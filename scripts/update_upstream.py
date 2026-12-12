@@ -32,8 +32,8 @@ def release_tag(release):
     return tag
 
 
-def run(*args, check=True):
-    result = subprocess.run(args, check=False, text=True, capture_output=True)
+def run(*args, check=True, env=None):
+    result = subprocess.run(args, check=False, text=True, capture_output=True, env=env)
     if check and result.returncode:
         msg = f"Command {args[0]} failed ({result.returncode}): {result.stderr}"
         raise RuntimeError(msg)
@@ -41,7 +41,10 @@ def run(*args, check=True):
 
 
 def api(endpoint, *args):
-    return json.loads(run("gh", "api", endpoint, *args).stdout)
+    env = os.environ.copy()
+    if "/issues" in endpoint:
+        env["GH_TOKEN"] = os.environ["ISSUES_TOKEN"]
+    return json.loads(run("gh", "api", endpoint, *args, env=env).stdout)
 
 
 EXCLUDED_WORKFLOWS = {
@@ -184,7 +187,7 @@ def main():
         f"at `{detail}` while retaining Lavida changes.\n\n"
         "Review shared-ASN behavior, migrations and CI before merging. "
         "No auto-merge, stable publication or production deployment.\n\n"
-        "CI is explicitly dispatched because pushes/PRs created with GITHUB_TOKEN "
+        "Full CI is explicitly dispatched to ensure release coverage; built-in tokens "
         "do not trigger ordinary push/pull_request workflows."
     )
     pull = api(
