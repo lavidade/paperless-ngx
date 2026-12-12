@@ -45,6 +45,9 @@ class WorkflowPolicyTests(unittest.TestCase):
                 self.assertTrue(
                     module.excluded_workflow(".github/workflows/ci-docker.yml", "HEAD"),
                 )
+                self.assertTrue(
+                    module.excluded_workflow(".github/dependabot.yml", "HEAD"),
+                )
                 self.assertFalse(
                     module.excluded_workflow("src/documents/models.py", "HEAD"),
                 )

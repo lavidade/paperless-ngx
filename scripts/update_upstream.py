@@ -58,6 +58,14 @@ EXCLUDED_WORKFLOWS = {
         "repo-maintenance.yml",
     )
 }
+EXCLUDED_WORKFLOWS.update(
+    {
+        ".github/dependabot.yml",
+        ".github/labeler.yml",
+        ".github/release-drafter.yml",
+        "crowdin.yml",
+    },
+)
 
 
 def excluded_workflow(path, base):
