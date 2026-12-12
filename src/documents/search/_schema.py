@@ -30,7 +30,9 @@ logger = logging.getLogger("paperless.search")
 # v3 - barcodes JSON field for stored barcode contents
 # v4 - root documents only. Earlier indexes may hold document versions under
 #      their own id and metadata, so they are rebuilt without them.
-SCHEMA_VERSION: Final[int] = 4
+# v5 - tantivy 0.27 replaced its Snowball English stemmer, so stored terms such
+#      as "univers" (now "universiti") no longer match what a query stems to.
+SCHEMA_VERSION: Final[int] = 5
 
 # Present in the index directory from the moment a full rebuild starts until it
 # finishes. If a rebuild is interrupted it is left behind, so the half-built
@@ -380,14 +382,23 @@ def open_or_rebuild_index(index_dir: Path | None = None) -> tantivy.Index:
         wipe_index(index_dir)
         idx = tantivy.Index(build_schema(), path=str(index_dir))
         _write_sentinels(index_dir)
+        # Empty but stamped as current, see the corrupted-index case below.
+        (index_dir / REBUILD_MARKER).touch()
         return idx
     try:
         return tantivy.Index.open(str(index_dir))
     except ValueError:
         logger.exception(
-            "Search index is corrupted or incomplete - rebuilding from scratch.",
+            "Search index is corrupted or incomplete. A new, empty index was "
+            "created, but existing documents are not indexed yet. "
+            "They will be reindexed on the next startup, or run "
+            "'document_index reindex' to do so now.",
         )
         wipe_index(index_dir)
         idx = tantivy.Index(build_schema(), path=str(index_dir))
         _write_sentinels(index_dir)
+        # The new index is stamped as current but is empty. Flag it so the next
+        # `document_index reindex --if-needed` repopulates it. Reindexing here
+        # would block whichever process happened to open the index first.
+        (index_dir / REBUILD_MARKER).touch()
         return idx
