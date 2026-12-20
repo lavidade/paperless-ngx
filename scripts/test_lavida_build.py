@@ -6,6 +6,13 @@ import unittest
 
 
 class CandidateWorkflowTests(unittest.TestCase):
+    def test_release_reconciliation_runs_daily(self):
+        workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
+        schedule = workflow.split("  schedule:\n", 1)[1].split("permissions:", 1)[0]
+        self.assertEqual(schedule.strip(), "- cron: '41 5 * * *'")
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertIn("branches: [main]", workflow)
+
     def test_version_is_derived_and_candidate_is_smoke_tested(self):
         workflow = pathlib.Path(".github/workflows/lavida-build.yml").read_text()
         self.assertIn("scripts/auto_release.py preflight", workflow)

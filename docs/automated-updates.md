@@ -29,7 +29,10 @@ its write-permission job; dispatched test jobs have read-only permissions.
 
 After reviewing the PR and its tests, merge with a **merge commit**, not squash
 or rebase, to preserve upstream ancestry. After all seven push CI workflows pass for the exact current `main` commit,
-`Build Lavida candidate` checks on main pushes and hourly at minute 41 UTC.
+`Build Lavida candidate` checks on main pushes and once daily at **05:41 UTC**
+(06:41 CET / 07:41 CEST). Manual dispatch remains available. If source CI is
+still running on the initial push, publication may wait until the next daily
+check; GitHub may delay scheduled runs.
 Once all CI is successful, it automatically builds linux/amd64 only (x86-64), exercises the
 amd64 image against an ephemeral PostgreSQL database and publishes the GitHub
 release plus the exact tested manifest as `X.Y.Z-lavida` (first edition), then `X.Y.Z-lavida.2`, `.3`, etc. and `latest`.
