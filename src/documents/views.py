@@ -72,6 +72,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import condition
 from django.views.generic import TemplateView
 from django_filters.rest_framework import DjangoFilterBackend
+from django_filters.utils import translate_validation
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
@@ -174,8 +175,9 @@ from documents.models import UiSettings
 from documents.models import Workflow
 from documents.models import WorkflowAction
 from documents.models import WorkflowTrigger
+from documents.parsers import PageImageFormat
 from documents.parsers import ParseError
-from documents.parsers import rasterize_pdf_page_to_png
+from documents.parsers import rasterize_pdf_page
 from documents.permissions import AcknowledgeTasksPermissions
 from documents.permissions import PaperlessAdminPermissions
 from documents.permissions import PaperlessNotePermissions
@@ -263,6 +265,7 @@ from documents.versioning import get_root_document
 from documents.versioning import latest_version_content_prefetch
 from documents.versioning import resolve_effective_document
 from documents.versioning import resolve_requested_version_for_root
+from documents.versioning import version_metadata_prefetch
 from documents.versioning import versions_newest_first
 from paperless import version
 from paperless.celery import app as celery_app
@@ -1188,18 +1191,7 @@ class DocumentViewSet(
         # database to fully sort and dedupe every visible document before
         # it can apply LIMIT, which is disastrous at scale.
         prefetches = [
-            Prefetch(
-                "versions",
-                queryset=Document.objects.only(
-                    "id",
-                    "added",
-                    "checksum",
-                    "version_label",
-                    "root_document_id",
-                    "version_index",
-                    "page_count",
-                ),
-            ),
+            version_metadata_prefetch(),
             "tags",
             Prefetch(
                 "custom_fields",
@@ -1890,7 +1882,6 @@ class DocumentViewSet(
         try:
             doc = (
                 Document.objects.select_related("owner", "root_document__owner")
-                .prefetch_related("notes")
                 .only(
                     "pk",
                     "owner__id",
@@ -2154,18 +2145,12 @@ class DocumentViewSet(
         try:
             attachments: list[EmailAttachment] = []
             for doc in documents:
-                attachment_path = (
-                    doc.archive_path
-                    if use_archive_version and doc.has_archive_version
-                    else doc.source_path
-                )
+                use_archive = use_archive_version and doc.has_archive_version
                 attachments.append(
                     EmailAttachment(
-                        path=attachment_path,
-                        mime_type=doc.mime_type,
-                        friendly_name=doc.get_public_filename(
-                            archive=use_archive_version and doc.has_archive_version,
-                        ),
+                        path=doc.archive_path if use_archive else doc.source_path,
+                        mime_type="application/pdf" if use_archive else doc.mime_type,
+                        friendly_name=doc.get_public_filename(archive=use_archive),
                     ),
                 )
 
@@ -2481,6 +2466,7 @@ class DocumentViewSet(
                     required=False,
                     allow_null=True,
                 ),
+                "version_index": serializers.IntegerField(allow_null=True),
                 "is_root": serializers.BooleanField(),
             },
         ),
@@ -2531,6 +2517,7 @@ class DocumentViewSet(
             {
                 "id": version_doc.id,
                 "added": version_doc.added,
+                "version_index": version_doc.version_index,
                 "version_label": version_doc.version_label,
                 "checksum": version_doc.checksum,
                 "is_root": version_doc.id == root_doc.id,
@@ -3073,11 +3060,15 @@ class DocumentSelectionMixin:
             root_document__isnull=True,
         )
         # orm-filtered docs
-        filtered_documents = DocumentFilterSet(
+        filterset = DocumentFilterSet(
             data=orm_filters,
             queryset=permitted_documents,
             user=user,
-        ).qs.distinct()
+        )
+        # .qs silently drops an invalid filter, which would select every document
+        if not filterset.is_valid():
+            raise translate_validation(filterset.errors)
+        filtered_documents = filterset.qs.distinct()
         # tantivy-filtered docs (if search params provided)
         search_filtered_ids = self._get_search_document_ids(
             user=user,
@@ -5039,7 +5030,7 @@ class ShareLinkBundleViewSet(PassUserMixin, ModelViewSet[ShareLinkBundle]):
 
     def get_permissions(self):
         permissions = super().get_permissions()
-        if self.action == "create":
+        if self.action in {"create", "rebuild"}:
             permissions.append(ViewDocumentsPermissions())
         return permissions
 
@@ -5125,6 +5116,12 @@ class ShareLinkBundleViewSet(PassUserMixin, ModelViewSet[ShareLinkBundle]):
     @action(detail=True, methods=["post"])
     def rebuild(self, request, pk=None):
         bundle = self.get_object()
+        if bundle.documents.exclude(
+            pk__in=permitted_document_ids(request.user),
+        ).exists():
+            raise PermissionDenied(
+                _("Insufficient permissions to rebuild this bundle."),
+            )
         if bundle.status == ShareLinkBundle.Status.PROCESSING:
             return Response(
                 {"detail": _("Bundle is already being processed.")},
@@ -5340,10 +5337,14 @@ class BulkEditObjectsView(PassUserMixin):
             user_permitted_objects = object_class.objects.filter(
                 id__in=permitted_object_ids(user, object_class, perm_codename),
             )
-            objs = filterset_class(
+            filterset = filterset_class(
                 data=filters,
                 queryset=user_permitted_objects,
-            ).qs
+            )
+            # .qs silently drops an invalid filter, which would select every object
+            if not filterset.is_valid():
+                raise translate_validation(filterset.errors)
+            objs = filterset.qs
             if object_type == "tags":
                 editable_ids = set(user_permitted_objects.values_list("pk", flat=True))
                 all_ids = set(objs.values_list("pk", flat=True))
@@ -5723,12 +5724,19 @@ class SystemStatusView(PassUserMixin):
         index_error = None
         try:
             from documents.search import get_backend
+            from documents.search import needs_rebuild
 
             get_backend()  # triggers open/rebuild; raises on error
             index_status = "OK"
             # Use the most-recently modified file in the index directory as a proxy
             # for last index write time (Tantivy has no single last_modified() call).
             index_dir = settings.INDEX_DIR
+            if needs_rebuild(index_dir):
+                index_status = "WARNING"
+                index_error = (
+                    "Index is incomplete or being rebuilt. If no rebuild is "
+                    "running, run 'document_index reindex'."
+                )
             mtimes = [p.stat().st_mtime for p in index_dir.iterdir() if p.is_file()]
             index_last_modified = (
                 make_aware(datetime.fromtimestamp(max(mtimes))) if mtimes else None
@@ -6071,7 +6079,7 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
                 description="1-based page number",
             ),
         ],
-        responses={(200, "image/png"): OpenApiTypes.BINARY},
+        responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
     )
     @action(
         detail=False,
@@ -6122,12 +6130,12 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
 
         settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=settings.SCRATCH_DIR) as tmp_dir:
-            rendered = Path(tmp_dir) / "page.png"
             try:
-                rasterize_pdf_page_to_png(
+                rendered = rasterize_pdf_page(
                     doc_path,
-                    rendered,
+                    Path(tmp_dir) / "page",
                     dpi=150,
+                    image_format=PageImageFormat.JPEG,
                     page=page_number,
                     timeout=30,
                 )
@@ -6145,7 +6153,7 @@ class OcrTemplateViewSet(BulkPermissionMixin, PassUserMixin, ModelViewSet[OcrTem
 
             content = rendered.read_bytes()
 
-        return HttpResponse(content, content_type="image/png")
+        return HttpResponse(content, content_type="image/jpeg")
 
     @extend_schema(
         request=OcrTemplateTestSerializer,
